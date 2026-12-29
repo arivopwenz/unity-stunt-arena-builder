@@ -1,0 +1,89 @@
+---
+name: unity-stunt-arena-builder
+description: Membangun game atau scene video stunt 3D di Unity URP dari nol - arena modular, motor dan animasi naik-turun, grafik sinematik, SFX sintetis, tes FPS, perekam 4K, dan pemasangan otomatis ke project. Pakai saat diminta membuat arena stunt, environment, kendaraan, atau paket .unitypackage untuk Unity.
+---
+
+# Unity Stunt Arena Builder
+
+Alur lengkap untuk membuat scene stunt 3D orisinal di Unity 6 (URP): model dibuat secara prosedural di Blender lewat Python, dikirim sebagai data + FBX, lalu disusun otomatis oleh script Editor.
+
+## Aturan isi
+- Buat **karakter, nama, bentuk, warna, level, dan suara sendiri**. Video referensi dipakai untuk memahami *jenis* pengalaman (ritme, tinggi arena, jenis rintangan, palet cerah), bukan untuk disalin.
+- Jangan mengambil audio, model, logo, atau tekstur dari video atau game orang lain. Kalau pengguna membawa model sendiri, simpan di project-nya saja dan jangan ikut diunggah ke repo publik.
+- Beri tahu pengguna kalau asetnya berisiko hak cipta sebelum mereka menerbitkan video.
+
+## Skill dan alat yang dipakai
+| Skill / alat | Dipakai untuk |
+|---|---|
+| `unity:using-unity` | Indeks panduan Unity (URP, fisika, paket, CLI) |
+| `computer-use` | Menjalankan Unity Hub dan Unity Editor di komputer pengguna |
+| `built-in-browser` | Menonton referensi |
+| Shell di komputer pengguna | Menulis file ke `Assets`, membaca `Logs/Editor.log` |
+| Blender 5 sebagai modul Python (`bpy`) | Model, rig, animasi, render preview |
+| numpy, scipy, OpenCV, Pillow | Tekstur, langit HDR, sound effect |
+| `mcs` (Mono) dan `glslangValidator` | Cek C# dan HLSL sebelum masuk Unity |
+| ffmpeg / ffprobe | Video preview dan pemeriksaan rekaman |
+
+## Alur kerja
+Kerjakan berurutan. Tiap tahap punya pemeriksaan sendiri; jangan lanjut kalau gagal.
+
+### 1. Analisis referensi
+Catat: urutan zona, tinggi dan lebar lintasan, jenis rintangan, palet, sudut kamera, ritme potongan. Hasilnya daftar kebutuhan, bukan salinan level.
+
+### 2. Arena modular — `scripts/arena`
+1. `kit.py`: modul (platform, ramp, loop, tabung, bandul, palu, cincin). Satu unit = satu meter.
+2. `layout.py`: daftar instance (modul, posisi, rotasi, skala, warna, gerakan) dan titik spawn.
+3. `world.py`: terrain, kota, hutan, laut. `textures.py`: tekstur dan normal map prosedural.
+4. `scene.py` + `render.py`: preview di Cycles dari beberapa kamera.
+5. `export.py`: FBX per modul + `arena_layout.json`.
+
+**Koordinat:** Blender (x, y, z) menjadi Unity (−x, z, −y). FBX: `apply_scale_options='FBX_SCALE_ALL'`, `axis_forward='-Z'`, `axis_up='Y'`, `bake_space_transform=True` untuk benda statis.
+**Cek:** baca ulang FBX dan bandingkan pusat serta ukuran dengan JSON.
+
+### 3. Motor — `scripts/bike`
+`bike.py` membuat body, setang, standar, dan dua roda sebagai objek terpisah supaya bisa berputar dan miring. Detail: [references/kendaraan-dan-animasi.md](references/kendaraan-dan-animasi.md).
+
+### 4. Rig dan animasi
+Skeleton humanoid dengan nama tulang seragam di semua karakter, tipe rig **Generic**. Klip: Idle, Walk, Run, Wave, tarian, Mount, Ride, Ride_Left, Ride_Right, Dismount. Klip Mount/Dismount ditulis relatif terhadap titik `MountPoint` di sisi kiri motor supaya transisinya tidak melompat.
+
+### 5. Script Unity — `unity/`
+| Folder | Isi |
+|---|---|
+| `StuntArena` | `ArenaBuilder` menyusun scene dari JSON; rintangan bergerak; boost pad; kamera sinematik |
+| `StuntRider` | `StuntBike` (fisika arcade), `BikeRider` (naik/turun), `StuntInput` (Input System lama dan baru), `StuntCamera` |
+| `StuntGrafik` | Langit HDR, volumetrik, pantulan planar, subsurface, partikel, color grading, perekam 4K |
+| `StuntSuara` | 20 SFX, suara mesin bergigi, rintangan, tes FPS |
+| `Installer` | Pemasang bertahap yang tahan domain reload |
+
+### 6. Grafik
+Lihat [references/grafik-urp.md](references/grafik-urp.md). Selalu siapkan dua mode: **Ultra** untuk merekam dan **Ringan** untuk bermain dan mengedit.
+
+### 7. Suara
+Lihat [references/sfx-sintetis.md](references/sfx-sintetis.md).
+
+### 8. Kemas dan pasang
+Lihat [references/pasang-otomatis.md](references/pasang-otomatis.md) untuk format `.unitypackage`, `.meta`, dan pemasang otomatis.
+
+### 9. Tes sebelum bilang selesai
+- [ ] Tidak ada `error CS` di `Logs/Editor.log`
+- [ ] Tidak ada objek pink (shader gagal)
+- [ ] Play: jalan, naik, gas, rem, turun
+- [ ] FPS diukur di kedua mode (F8), angkanya dilaporkan apa adanya
+- [ ] Rekaman video dibuka dengan `ffprobe`, bukan hanya dilihat ukurannya
+- [ ] Yang belum dites disebutkan ke pengguna
+
+## Pelajaran penting
+| Gejala | Penyebab | Solusi |
+|---|---|---|
+| "Error assigning CUBE texture" | `.meta` hanya berisi guid; Unity 6.6 membacanya sebagai format lama | Tulis blok importer lengkap, `textureShape: 1` |
+| Shader "out of memory during compilation", editor crash | RAM 6 GB dan editor lain terbuka | Tutup aplikasi lain, pakai scene kosong saat setup, `UnloadUnusedAssetsImmediate` per aset, matikan fitur URP yang tidak perlu |
+| Paket lama dibuka di Unity baru | API berubah | `#if UNITY_6000_0_OR_NEWER` (`linearVelocity`, `PhysicsMaterial`) |
+| MP4 "moov atom not found" | Encoder tidak ditutup saat Play berhenti | `Dispose()` di `OnDisable` |
+| Compile ulang di tengah Play | Script diubah saat Play | Hentikan Play dulu, baru tulis file ke `Assets` |
+| Tangan atau kaki lepas dari motor | Kaki lebih pendek dari jarak ke tanah | Batasi skala motor dengan panjang kaki, turunkan pinggul |
+| Gambar buram saat melaju | Motion blur dihitung dari frame yang sangat lambat | Intensitas 0,12 dan clamp 0,02 |
+
+## Cara bekerja dengan pengguna
+- Jangan menutup aplikasi pengguna tanpa izin, dan cek perubahan yang belum disimpan.
+- Buat scene baru, jangan menimpa scene lama.
+- Laporkan angka asli, termasuk yang jelek.

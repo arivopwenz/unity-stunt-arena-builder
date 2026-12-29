@@ -1,0 +1,7 @@
+{
+  "name": "StuntArena.Editor",
+  "references": ["StuntArena.Runtime", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
+  "includePlatforms": ["Editor"],
+  "autoReferenced": true,
+  "versionDefines": [{ "name": "com.unity.render-pipelines.universal", "expression": "10.0.0", "define": "ARENA_URP" }]
+}
