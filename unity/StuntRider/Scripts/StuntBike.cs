@@ -57,6 +57,56 @@ namespace StuntCharacters
 #endif
         }
 
+        /// Dipanggil saat menabrak sesuatu dengan keras: kecepatan sebelum tabrakan dan titiknya.
+        public event System.Action<Vector3, Vector3> Menabrak;
+        [Header("Tabrakan")]
+        [Tooltip("Pengendara terlempar kalau menabrak lebih keras dari ini (m/s)")] public float batasTabrak = 10f;
+        public bool Rebahan { get; private set; }
+        Vector3 vSebelum;
+
+        /// Motor lepas kendali dan berguling sampai dipindahkan atau dinaiki lagi.
+        public void Rebah(Vector3 v)
+        {
+            Rebahan = true;
+            body.freezeRotation = false; body.useGravity = true; body.angularDamping = 0.6f;
+            Velocity = new Vector3(v.x * 0.45f, Mathf.Max(v.y, 1.5f), v.z * 0.45f);
+            body.angularVelocity = transform.forward * (Random.value < 0.5f ? 4f : -4f) + Random.insideUnitSphere * 1.5f;
+        }
+
+        void Tegak()
+        {
+            if (!Rebahan) return;
+            Rebahan = false;
+            body.useGravity = false; body.angularVelocity = Vector3.zero; body.freezeRotation = true;
+        }
+
+        void OnCollisionEnter(Collision k)
+        {
+            if (Rebahan || !Driving || k.contactCount == 0 || Menabrak == null) return;
+            Rigidbody lain = k.rigidbody;
+            if (lain != null && !lain.isKinematic && lain.mass < 60f) return;
+            ContactPoint c = k.GetContact(0);
+            float keras = Mathf.Abs(Vector3.Dot(k.relativeVelocity, c.normal));
+            if (keras < (Vector3.Dot(c.normal, surface) > 0.55f ? 26f : batasTabrak)) return;
+            Vector3 v = vSebelum;
+            if (lain != null) v = v * 0.5f + c.normal * (keras * 0.7f);
+            Menabrak(v, c.point);
+        }
+
+        public bool DiTanah { get { return grounded; } }
+        public Vector3 Kecepatan { get { return body != null ? Velocity : Vector3.zero; } }
+
+        /// Pindahkan motor seketika, dipakai saat ganti karakter dan kembali ke start.
+        public void Pindah(Vector3 posisi, Quaternion arah, Vector3 kecepatan)
+        {
+            Tegak();
+            transform.SetPositionAndRotation(posisi, arah);
+            body.position = posisi; body.rotation = arah;
+            surface = arah * Vector3.up;
+            Velocity = kecepatan;
+            Speed = Vector3.Dot(kecepatan, arah * Vector3.forward);
+        }
+
         void Awake()
         {
             body = GetComponent<Rigidbody>();
@@ -70,6 +120,7 @@ namespace StuntCharacters
         void FixedUpdate()
         {
             float dt = Time.fixedDeltaTime;
+            if (Rebahan) { grounded = false; Speed = 0f; return; }
             Vector3 up = transform.up, normal = Vector3.zero;
             grounded = false;
             int n = 0;
@@ -107,14 +158,16 @@ namespace StuntCharacters
             }
             else v += Vector3.down * (gravity * dt);
             Velocity = v;
+            vSebelum = v;
             Speed = forward;
+            if (Driving && v.sqrMagnitude > 9f) Ragdoll.Sibak(transform.position + up * (0.6f * size), v, 1.35f * size, dt);
         }
 
         bool Ground(Vector3 from, Vector3 dir, float length, out RaycastHit best)
         {
             best = new RaycastHit();
             float min = float.MaxValue;
-            int count = Physics.RaycastNonAlloc(from, dir, hits, length, ~0, QueryTriggerInteraction.Ignore);
+            int count = Physics.RaycastNonAlloc(from, dir, hits, length, Ragdoll.TanpaRagdoll, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
                 if (hits[i].distance < min && !hits[i].collider.transform.IsChildOf(transform)) { min = hits[i].distance; best = hits[i]; }
             return min < float.MaxValue;

@@ -13,6 +13,9 @@ namespace StuntCharacters
         public float autoRideSeconds = 5f;
         [Tooltip("Jarak maksimum ke motor untuk menekan E")] public float mountDistance = 6f;
 
+        /// Arah kamera (derajat) untuk berjalan. NaN = pakai Camera.main
+        public static float ArahJalan = float.NaN;
+
         public bool OnBike { get; private set; }
         public bool Busy { get; private set; }
 
@@ -27,6 +30,109 @@ namespace StuntCharacters
         {
             animator = GetComponent<Animator>();
             motion = GetComponent<CharacterMotion>();
+            Tubuh = GetComponent<Ragdoll>();
+            if (bike != null) { bike.Menabrak -= Tertabrak; bike.Menabrak += Tertabrak; }
+        }
+
+        void OnDestroy() { if (bike != null) bike.Menabrak -= Tertabrak; }
+
+        // ------------------------------------------------------------ ragdoll
+        public Ragdoll Tubuh { get; private set; }
+        /// true selama tergeletak sebagai ragdoll atau sedang bangun
+        public bool Jatuh { get; private set; }
+        /// Kecepatan mendatar saat berjalan kaki
+        public float LajuJalan { get; private set; }
+        [Tooltip("Mendarat lebih keras dari ini (m/s) membuat karakter jatuh")] public float batasMendarat = 17f;
+        Vector3 posLama;
+        bool motorRebah;
+
+        void Tertabrak(Vector3 v, Vector3 titik)
+        {
+            if (!OnBike || !playerControlled) return;
+            Vector3 terlempar = v * 0.7f + Vector3.up * (2.5f + v.magnitude * 0.12f);
+            Jatuhkan(terlempar, titik, 2f);
+        }
+
+        /// Jadikan ragdoll dengan kecepatan awal v.
+        public void Jatuhkan(Vector3 v, Vector3 titik, float pukul)
+        {
+            if (Tubuh == null || Tubuh.Aktif) return;
+            bool dariMotor = OnBike, mati = Dikunci;
+            Vector3 vm = bike != null ? bike.Kecepatan : Vector3.zero;
+            Lepas();
+            motorRebah = dariMotor;
+            if (dariMotor && bike != null) bike.Rebah(vm);
+            Tubuh.Mulai(Vector3.ClampMagnitude(v, 34f), titik, pukul);
+            Jatuh = true; Dikunci = true; Tubuh.TahanBangun = mati;
+        }
+
+        void UrusRagdoll()
+        {
+            DiUdara = Tubuh.Aktif; LajuTegak = Tubuh.Kecepatan.y;
+            if (Tubuh.SiapBangun) Tubuh.BangunBerdiri();
+            if (Tubuh.Aktif || Tubuh.Bangkit) return;
+            // sudah berdiri lagi
+            Jatuh = false; Dikunci = false; DiUdara = false; LajuTegak = 0f; SaatMendarat = -10f;
+            if (motorRebah && bike != null) TaruhMotor();
+            motorRebah = false;
+        }
+
+        /// Motor yang tadi rebah ditegakkan di samping karakter.
+        void TaruhMotor()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 arah = Quaternion.Euler(0f, transform.eulerAngles.y + 90f + i * 90f, 0f) * Vector3.forward;
+                RaycastHit h;
+                if (!Physics.Raycast(transform.position + arah * 1.7f + Vector3.up * 1.5f, Vector3.down, out h, 3f, Ragdoll.TanpaRagdoll, QueryTriggerInteraction.Ignore) || h.collider.attachedRigidbody != null) continue;
+                bike.Pindah(h.point + Vector3.up * 0.05f, Quaternion.Euler(0f, transform.eulerAngles.y, 0f), Vector3.zero);
+                return;
+            }
+            bike.Pindah(transform.position + Vector3.up * 0.05f, Quaternion.Euler(0f, transform.eulerAngles.y, 0f), Vector3.zero);
+        }
+
+        // rintangan bergerak (palu, bandul, penyapu, gelondong) dan bola besar yang mengenai pejalan kaki
+        static readonly Collider[] dekat = new Collider[24];
+        readonly System.Collections.Generic.Dictionary<Rigidbody, Matrix4x4> poseLama = new System.Collections.Generic.Dictionary<Rigidbody, Matrix4x4>();
+
+        void FixedUpdate()
+        {
+            if (!playerControlled || Tubuh == null) return;
+            float dt = Time.fixedDeltaTime;
+            Vector3 g = transform.position - posLama; posLama = transform.position; g.y = 0f;
+            LajuJalan = OnBike || Busy || Jatuh ? 0f : Mathf.Min(12f, Mathf.Lerp(LajuJalan, g.magnitude / dt, 0.3f));
+            if (OnBike || Busy || Jatuh || Dikunci) { if (poseLama.Count > 0) poseLama.Clear(); return; }
+            float r = Mathf.Max(0.2f, Tubuh.dada[2] * 0.6f), t = Tubuh.tinggi;
+            Vector3 a = transform.position + Vector3.up * (r + 0.25f), b = transform.position + Vector3.up * (t - r);
+            int n = Physics.OverlapCapsuleNonAlloc(a, b, r + 1.6f, dekat, Ragdoll.TanpaRagdoll & ~(1 << Ragdoll.LapisanMotor), QueryTriggerInteraction.Ignore);
+            if (n == 0) { if (poseLama.Count > 0) poseLama.Clear(); return; }
+            Vector3 tengah = (a + b) * 0.5f;
+            Rigidbody kena = null; Vector3 vKena = Vector3.zero;
+            for (int i = 0; i < n; i++)
+            {
+                Rigidbody rb = dekat[i].attachedRigidbody;
+                if (rb == null) continue;
+                Vector3 v = rb.linearVelocity;
+                if (rb.isKinematic)
+                {
+                    Matrix4x4 lama, kini = Matrix4x4.TRS(rb.position, rb.rotation, Vector3.one);
+                    v = Vector3.zero;
+                    if (poseLama.TryGetValue(rb, out lama)) v = (tengah - (lama * kini.inverse).MultiplyPoint3x4(tengah)) / dt;
+                    poseLama[rb] = kini;
+                }
+                else if (rb.mass < 8f) continue;
+                if (v.magnitude < 2f || kena != null) continue;
+                foreach (Collider c in Menyentuh(a, b, r)) if (c != null && c.attachedRigidbody == rb) { kena = rb; vKena = v; break; }
+            }
+            if (kena != null) Jatuhkan(Vector3.ClampMagnitude(vKena * 1.15f, 20f) + Vector3.up * 2f, tengah, 2f);
+        }
+
+        static readonly Collider[] sentuh = new Collider[12];
+        static Collider[] Menyentuh(Vector3 a, Vector3 b, float r)
+        {
+            System.Array.Clear(sentuh, 0, sentuh.Length);
+            Physics.OverlapCapsuleNonAlloc(a, b, r, sentuh, Ragdoll.TanpaRagdoll & ~(1 << Ragdoll.LapisanMotor), QueryTriggerInteraction.Ignore);
+            return sentuh;
         }
 
         void Start() { if (autoDemo) StartCoroutine(Demo()); }
@@ -109,12 +215,47 @@ namespace StuntCharacters
             Busy = false;
         }
 
+        /// Lepas dari motor tanpa animasi, dipakai saat ganti karakter.
+        public void Lepas()
+        {
+            StopAllCoroutines();
+            transform.SetParent(null, true);
+            Busy = false; OnBike = false;
+            BerhentiJatuh();
+            motion.motion = MotionType.Idle;
+            if (bike != null) { bike.Driving = false; bike.Throttle = 0f; bike.Turn = 0f; bike.Braking = false; bike.StandDown = true; }
+        }
+
+        /// Duduk di motor tanpa animasi naik, dipakai saat ganti karakter di tengah jalan.
+        public void NaikLangsung()
+        {
+            transform.SetParent(bike.mountPoint, true);
+            Snap();
+            motion.motion = MotionType.Idle;
+            animator.SetFloat(SteerId, 0f);
+            animator.SetBool(RidingId, true);
+            animator.Play("Ride", 0, 0f);
+            Busy = false; OnBike = true;
+            BerhentiJatuh();
+            bike.StandDown = false; bike.Braking = false; bike.Driving = true;
+        }
+
+        /// Groove, Disco, Shuffle, lalu berhenti. Hanya saat berdiri.
+        public void JogetBerikutnya()
+        {
+            if (OnBike || Busy || DiUdara || Dikunci) return;
+            motion.autoCycle = false;
+            motion.motion = motion.motion < MotionType.DanceGroove ? MotionType.DanceGroove : motion.motion == MotionType.DanceShuffle ? MotionType.Idle : motion.motion + 1;
+        }
+
         void Snap() { transform.localPosition = Vector3.zero; transform.localRotation = Quaternion.identity; }
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
         void Update()
         {
-            if (playerControlled && !Busy)
+            if (Jatuh && !Tubuh.TahanBangun) { UrusRagdoll(); return; }
+            if (Tubuh != null && Tubuh.Aktif) { DiUdara = true; LajuTegak = Tubuh.Kecepatan.y; return; }
+            if (playerControlled && !Busy && !Dikunci)
             {
                 if (OnBike)
                 {
@@ -124,8 +265,12 @@ namespace StuntCharacters
                 }
                 else
                 {
-                    if (StuntInput.MountPressed && bike != null && Vector3.Distance(transform.position, bike.mountPoint.position) < mountDistance) Mount();
-                    else WalkAround();
+                    if (StuntInput.MountPressed && !DiUdara && bike != null && Vector3.Distance(transform.position, bike.mountPoint.position) < mountDistance) Mount();
+                    else
+                    {
+                        WalkAround();
+                        GerakTegak();
+                    }
                 }
             }
         }
@@ -133,6 +278,53 @@ namespace StuntCharacters
         void LateUpdate()
         {
             if (bike != null && (OnBike || Busy)) animator.SetFloat(SteerId, bike.SmoothTurn);
+        }
+
+        public bool DiUdara { get; private set; }
+        public float LajuTegak { get; private set; }
+        public float SaatMendarat { get; private set; } = -10f;
+        public float KerasMendarat { get; private set; }
+        public bool Dikunci { get; set; }
+        public bool Tenggelam { get; set; }
+        [Tooltip("Kecepatan awal lompatan (m/s)")] public float lompatan = 7.6f;
+        static readonly RaycastHit[] bawah = new RaycastHit[8];
+
+        public void BerhentiJatuh() { if (Jatuh) { Jatuh = false; Tubuh.Hentikan(); Dikunci = false; motorRebah = false; } DiUdara = false; LajuTegak = 0f; SaatMendarat = -10f; }
+
+        /// Lompat (Spasi), gravitasi, dan mendarat saat berjalan kaki.
+        void GerakTegak()
+        {
+            float dt = Time.deltaTime;
+            bool keras = false;
+            if (!DiUdara && StuntInput.JumpPressed)
+            {
+                DiUdara = true; LajuTegak = lompatan;
+                motion.motion = MotionType.Idle;
+            }
+            Vector3 p = transform.position;
+            // jarak periksa memakai laju frame ini, jadi tidak tembus lantai walau FPS sedang tersendat
+            float turun = Mathf.Max(0f, -(LajuTegak - 19f * dt) * dt);
+            float jangkau = 0.9f + (DiUdara ? 0.05f + turun : 0.45f), tanah = float.MinValue;
+            if (LajuTegak - 19f * dt <= 0f)
+            {
+                int n = Physics.RaycastNonAlloc(p + Vector3.up * 0.9f, Vector3.down, bawah, jangkau, Ragdoll.TanpaRagdoll, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < n; i++)
+                    if (bawah[i].point.y > tanah && !bawah[i].collider.transform.IsChildOf(transform) && bawah[i].collider.GetComponentInParent<StuntBike>() == null) tanah = bawah[i].point.y;
+            }
+            if (tanah > float.MinValue)
+            {
+                if (DiUdara) { DiUdara = false; SaatMendarat = Time.time; KerasMendarat = -LajuTegak; keras = KerasMendarat > batasMendarat; }
+                LajuTegak = 0f;
+                p.y = tanah;
+            }
+            else
+            {
+                DiUdara = true;
+                LajuTegak = Mathf.Max(-48f, LajuTegak - 19f * dt);
+                p.y += LajuTegak * dt;
+            }
+            transform.position = p;
+            if (keras) Jatuhkan(transform.forward * 2.5f + Vector3.up * 1.5f, p, 0f);
         }
 
         void WalkAround()
@@ -144,14 +336,15 @@ namespace StuntCharacters
                 return;
             }
             Transform cam = Camera.main != null ? Camera.main.transform : null;
-            Vector3 dir = cam != null ? Quaternion.LookRotation(Flat(cam.forward)) * input : input;
+            Vector3 dir = !float.IsNaN(ArahJalan) ? Quaternion.Euler(0f, ArahJalan, 0f) * input : cam != null ? Quaternion.LookRotation(Flat(cam.forward)) * input : input;
             bool run = StuntInput.Run;
-            motion.motion = run ? MotionType.Run : MotionType.Walk;
+            motion.motion = DiUdara ? MotionType.Idle : run ? MotionType.Run : MotionType.Walk;
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(dir), 540f * Time.deltaTime);
-            Vector3 next = transform.position + transform.forward * ((run ? motion.runSpeed : motion.walkSpeed) * Time.deltaTime);
-            RaycastHit hit;
-            if (Physics.Raycast(next + Vector3.up, Vector3.down, out hit, 3f, ~0, QueryTriggerInteraction.Ignore) && hit.collider.attachedRigidbody == null) next.y = hit.point.y;
-            transform.position = next;
+            float langkah = (run ? motion.runSpeed : motion.walkSpeed) * (DiUdara ? 1.25f : 1f) * Time.deltaTime;
+            RaycastHit tembok;
+            if (Physics.Raycast(transform.position + Vector3.up * 0.9f, transform.forward, out tembok, langkah + 0.45f, Ragdoll.TanpaRagdoll, QueryTriggerInteraction.Ignore)
+                && tembok.normal.y < 0.5f && tembok.collider.GetComponentInParent<StuntBike>() == null) return;
+            transform.position += transform.forward * langkah;
         }
     }
 }

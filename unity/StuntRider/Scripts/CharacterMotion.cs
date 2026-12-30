@@ -38,6 +38,12 @@ namespace StuntCharacters
             current = MotionType.Idle;
         }
 
+        void OnEnable()
+        {
+            // Animator kembali ke awal setiap objek diaktifkan lagi
+            current = MotionType.Idle; speed = 0f;
+        }
+
         void Update()
         {
             if (autoCycle)

@@ -46,7 +46,7 @@ namespace StuntSuara
             sampai = Time.realtimeSinceStartup + 10f;
             string d = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "Rekaman");
             Directory.CreateDirectory(d);
-            File.AppendAllText(Path.Combine(d, "FPS.txt"), DateTime.Now.ToString("HH:mm:ss ") + pesan + " | frame " + data.Count + " | suara puncak RMS " + keras.ToString("F3") + "\n");
+            File.AppendAllText(Path.Combine(d, "FPS.txt"), DateTime.Now.ToString("HH:mm:ss ") + pesan + " | skala " + (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline is UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset ? ((UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline).renderScale : 0f).ToString("F2") + " | frame " + data.Count + " | suara puncak RMS " + keras.ToString("F3") + "\n");
             Debug.Log("[Stunt Suara] " + pesan);
         }
     }

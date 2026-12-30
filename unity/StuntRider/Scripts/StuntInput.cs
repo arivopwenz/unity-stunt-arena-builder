@@ -22,6 +22,7 @@ namespace StuntCharacters
         public static float Horizontal { get { return Axis(Key.D, Key.RightArrow, Key.A, Key.LeftArrow); } }
         public static bool Run { get { return Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed; } }
         public static bool MountPressed { get { return Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame; } }
+        public static bool JumpPressed { get { return Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame; } }
 #elif ENABLE_LEGACY_INPUT_MANAGER
         static float Axis(KeyCode plus, KeyCode plusAlt, KeyCode minus, KeyCode minusAlt)
         {
@@ -34,11 +35,13 @@ namespace StuntCharacters
         public static float Horizontal { get { return Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow); } }
         public static bool Run { get { return Input.GetKey(KeyCode.LeftShift); } }
         public static bool MountPressed { get { return Input.GetKeyDown(KeyCode.E); } }
+        public static bool JumpPressed { get { return Input.GetKeyDown(KeyCode.Space); } }
 #else
         public static float Vertical { get { return 0f; } }
         public static float Horizontal { get { return 0f; } }
         public static bool Run { get { return false; } }
         public static bool MountPressed { get { return false; } }
+        public static bool JumpPressed { get { return false; } }
 #endif
     }
 }

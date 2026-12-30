@@ -1,1 +1,9 @@
-{ "name": "StuntSuara.Runtime", "references": ["StuntCharacters.Runtime"], "autoReferenced": true }
+{
+  "name": "StuntSuara.Runtime",
+  "references": [
+    "StuntCharacters.Runtime",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "autoReferenced": true
+}

@@ -1,6 +1,6 @@
 ---
 name: unity-stunt-arena-builder
-description: Membangun game atau scene video stunt 3D di Unity URP dari nol - arena modular, motor dan animasi naik-turun, grafik sinematik, SFX sintetis, tes FPS, perekam 4K, dan pemasangan otomatis ke project. Pakai saat diminta membuat arena stunt, environment, kendaraan, atau paket .unitypackage untuk Unity.
+description: Membangun game atau scene video stunt 3D di Unity URP dari nol - arena modular, motor dan animasi naik-turun, grafik sinematik, SFX sintetis, tes FPS, kamera bebas dan drone, ragdoll, barisan NPC, build EXE 60 FPS, perekam 4K, dan pemasangan otomatis ke project. Pakai saat diminta membuat arena stunt, environment, kendaraan, atau paket .unitypackage untuk Unity.
 ---
 
 # Unity Stunt Arena Builder
@@ -53,7 +53,10 @@ Skeleton humanoid dengan nama tulang seragam di semua karakter, tipe rig **Gener
 | `StuntRider` | `StuntBike` (fisika arcade), `BikeRider` (naik/turun), `StuntInput` (Input System lama dan baru), `StuntCamera` |
 | `StuntGrafik` | Langit HDR, volumetrik, pantulan planar, subsurface, partikel, color grading, perekam 4K |
 | `StuntSuara` | 20 SFX, suara mesin bergigi, rintangan, tes FPS |
-| `Installer` | Pemasang bertahap yang tahan domain reload |
+| `StuntMain` | Third person, drone, kamera bebas, kamera tiap stage, ganti karakter, lompat, mati di laut, NPC, 60 FPS, build EXE, tes otomatis |
+| `Installer` | Pemasang bertahap yang tahan domain reload, dan `Perintah.cs` untuk menjalankan menu dari file |
+
+`StuntRider` disalin ke project sebagai `Assets/StuntCharacters`.
 
 ### 6. Grafik
 Lihat [references/grafik-urp.md](references/grafik-urp.md). Selalu siapkan dua mode: **Ultra** untuk merekam dan **Ringan** untuk bermain dan mengedit.
@@ -61,14 +64,19 @@ Lihat [references/grafik-urp.md](references/grafik-urp.md). Selalu siapkan dua m
 ### 7. Suara
 Lihat [references/sfx-sintetis.md](references/sfx-sintetis.md).
 
-### 8. Kemas dan pasang
+### 8. Kamera, ragdoll, NPC, dan 60 FPS
+Lihat [references/gameplay-kamera-ragdoll.md](references/gameplay-kamera-ragdoll.md).
+
+### 9. Kemas dan pasang
 Lihat [references/pasang-otomatis.md](references/pasang-otomatis.md) untuk format `.unitypackage`, `.meta`, dan pemasang otomatis.
 
-### 9. Tes sebelum bilang selesai
+### 10. Tes sebelum bilang selesai
 - [ ] Tidak ada `error CS` di `Logs/Editor.log`
 - [ ] Tidak ada objek pink (shader gagal)
 - [ ] Play: jalan, naik, gas, rem, turun
 - [ ] FPS diukur di kedua mode (F8), angkanya dilaporkan apa adanya
+- [ ] `Tes Tombol` dan `Tes Ragdoll` selesai tanpa error, fotonya dilihat
+- [ ] FPS versi EXE diukur (`Tes FPS EXE`)
 - [ ] Rekaman video dibuka dengan `ffprobe`, bukan hanya dilihat ukurannya
 - [ ] Yang belum dites disebutkan ke pengguna
 
@@ -82,6 +90,10 @@ Lihat [references/pasang-otomatis.md](references/pasang-otomatis.md) untuk forma
 | Compile ulang di tengah Play | Script diubah saat Play | Hentikan Play dulu, baru tulis file ke `Assets` |
 | Tangan atau kaki lepas dari motor | Kaki lebih pendek dari jarak ke tanah | Batasi skala motor dengan panjang kaki, turunkan pinggul |
 | Gambar buram saat melaju | Motion blur dihitung dari frame yang sangat lambat | Intensitas 0,12 dan clamp 0,02 |
+
+| Play di editor mentok di bawah 60 FPS | Beban Unity Editor | Ukur layar kosong, lalu buat EXE |
+| Karakter tembus lantai saat tersendat | Raycast lebih pendek dari jarak jatuh satu frame | Hitung panjangnya dari kecepatan frame itu |
+| Ragdoll terpelintir | Sendi dibuat di tengah animasi | Buat di pose istirahat, lalu kembalikan pose |
 
 ## Cara bekerja dengan pengguna
 - Jangan menutup aplikasi pengguna tanpa izin, dan cek perubahan yang belum disimpan.
