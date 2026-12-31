@@ -30,6 +30,9 @@ namespace StuntSuara
             return s;
         }
 
+        /// Hitung mundur 3-2-1-GO (juga F7)
+        public void MulaiHitung() { if (hitungan < 0) { hitungan = 0; mulai = Time.time; } }
+
         void OnGUI()
         {
             Event e = Event.current;

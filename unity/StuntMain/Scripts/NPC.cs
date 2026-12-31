@@ -10,6 +10,10 @@ namespace StuntMain
         public Ragdoll ragdoll;
         public Animator animator;
         public CapsuleCollider badan;
+        public PoseKarakter pose;
+        public bool karakter7;
+        [Tooltip("Pengali jarak mulai beranimasi")] public float kaliDekat = 1f;
+        public float RoarLagi { get; set; }
         public float lajuJalan = 0.95f, jari = 0.55f;
 
         public enum Keadaan { Baris, Jatuh, Bangun, Jalan }
@@ -45,7 +49,7 @@ namespace StuntMain
             ragdoll.Hentikan();
             transform.SetPositionAndRotation(tempat, hadap);
             dekat.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-            badan.enabled = true; langkah = 0f;
+            badan.enabled = true; langkah = 0f; if (pose != null) pose.Berjalan = false;
             Sekarang = Keadaan.Baris;
             if (dekat.activeInHierarchy) animator.SetFloat(SpeedId, 0f);
         }
@@ -109,7 +113,7 @@ namespace StuntMain
                     return;
                 case Keadaan.Bangun:
                     if (ragdoll.Bangkit) return;
-                    badan.enabled = true;
+                    badan.enabled = true; RoarLagi = Time.time + 8f;
                     Sekarang = Keadaan.Jalan;
                     return;
                 case Keadaan.Jalan:
@@ -130,6 +134,7 @@ namespace StuntMain
                         transform.rotation = Quaternion.RotateTowards(transform.rotation, hadap, 260f * dt);
                         if (langkah <= 0f && Quaternion.Angle(transform.rotation, hadap) < 0.5f) { transform.SetPositionAndRotation(tempat, hadap); animator.speed = 1f; Sekarang = Keadaan.Baris; }
                     }
+                    if (pose != null) pose.Berjalan = Sekarang == Keadaan.Jalan;
                     animator.SetFloat(SpeedId, langkah);
                     return;
             }

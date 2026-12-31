@@ -10,6 +10,7 @@ namespace StuntMain
         [Tooltip("Tinggi permukaan laut")] public float tinggiAir = 0f;
         [Tooltip("Teriak kalau jatuh secepat ini (m/s) dan tanah masih jauh")] public float lajuTeriak = 9f;
         public float detikMati = 2.6f;
+        [Tooltip("Teriakan pendek saat pemain tertabrak")] public AudioClip[] kaget;
         [Range(0f, 1f)] public float volume = 0.85f;
 
         public bool Mati { get; private set; }
@@ -62,7 +63,16 @@ namespace StuntMain
             }
             tadiUdara = udara;
             bool rebah = p.Jatuh;
-            if (rebah && !tadiRebah) suara.PlayOneShot(mendarat, 0.9f * volume);
+            if (rebah && !tadiRebah)
+            {
+                suara.PlayOneShot(mendarat, 0.9f * volume);
+                if (kaget != null && kaget.Length > 0 && !sudahTeriak)
+                {
+                    float tg = p.Tubuh != null ? p.Tubuh.tinggi : 1.8f;
+                    suara.pitch = Mathf.Clamp(1.8f / tg, 0.72f, 1.05f) * Random.Range(0.95f, 1.06f);
+                    suara.PlayOneShot(kaget[Random.Range(0, kaget.Length)], volume);
+                }
+            }
             tadiRebah = rebah;
             if (pos.y < tinggiAir - (motor ? 0.1f : 0.5f)) Tewas(p, motor);
         }

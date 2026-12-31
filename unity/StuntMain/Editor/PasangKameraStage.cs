@@ -28,6 +28,11 @@ namespace StuntMain.EditorTools
             { "01_Start", new[] { new Vector3(-70f, 178f, -58f), new Vector3(6f, 148f, -16f) } },
             { "04_MegaRamp", new[] { new Vector3(-38f, 108f, 288f), new Vector3(2f, 121f, 195f) } },
             { "08_Planks", new[] { new Vector3(-16f, 106f, 474f), new Vector3(16f, 84f, 552f) } },
+            { "03_LogPlaza", new[] { new Vector3(-60f, 184f, 80f), new Vector3(0f, 151f, 106f) } },
+            { "15_Slide", new[] { new Vector3(-178f, 62f, 424f), new Vector3(-108f, 20f, 300f) } },
+            { "16_Dock", new[] { new Vector3(-192f, 46f, 208f), new Vector3(-104f, 4f, 194f) } },
+            { "17_RingRun", new[] { new Vector3(-62f, 46f, 207f), new Vector3(-106f, 17f, 104f) } },
+            { "18_Finish", new[] { new Vector3(-156f, 42f, 92f), new Vector3(-104f, 27f, -40f) } },
             { "10_Curve", new[] { new Vector3(44f, 124f, 604f), new Vector3(-48f, 80f, 692f) } },
         };
 

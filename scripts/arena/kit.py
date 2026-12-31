@@ -124,8 +124,6 @@ def platform(m,w,l):
     for sx in(-1,1):
         for sy in(-1,1):
             m.box((sx*(w/2-.9),sy*(l/2-.9),.55),(1.8,1.8,1.3),'Hazard',.12,3)
-            m.cyl((sx*(w/2-4),sy*(l/2-4),-3),(sx*(w/2-4),sy*(l/2-4),-6.5),1.6,'Steel',1.1,20)
-            m.cyl((sx*(w/2-4),sy*(l/2-4),-6.5),(sx*(w/2-4),sy*(l/2-4),-6.8),.95,'Glow',.8,20)
 @mod
 def Platform_80x70(m):platform(m,80,70)
 @mod
@@ -135,7 +133,7 @@ def Platform_30x30(m):platform(m,30,30)
 @mod
 def Plank_12x9(m):
     m.box((0,0,-.6),(12,9,1.2),'Main',.25,8,seg=2);m.box((0,0,-1.4),(9,6,.6),'Steel',.1)
-    m.cyl((0,0,-1.6),(0,0,-2.8),1.3,'Steel',.8,16);m.cyl((0,0,-2.8),(0,0,-3),.7,'Glow',.6,16)
+    m.box((0,0,-1.74),(7,4,.1),'Glow',.02)   # melayang: cahaya di bawah, tanpa penyangga
     for s in(-1,1):m.box((s*5.8,0,.12),(.4,9,.3),'Accent',.08)
 # ---------------- tracks
 def frames(P,up=None):
@@ -203,9 +201,6 @@ def Loop_R22(m):
         t=2*pi*i/n;P.append((sh*(i/n),rr*sin(t),rr*(1-cos(t))));up.append((0,-sin(t),cos(t)))
     for i in range(1,7):P.append((sh,28*i/6,0));up.append((0,0,1))
     track(m,P,10,up,'Rainbow',norm=True,vt=6,ribs=5,curbw=.9)
-    for x in(-7.6,sh+7.6):
-        for y in(-24.5,24.5):beam_truss(m,(x,y*.98,-4),(x,y*.98,24),1.6)
-        beam_truss(m,(x,-24.5,24),(x,24.5,24),1.6)
 @mod
 def Curve_R60_180(m):   # turns left 180
     n=60;P=[];up=[]
@@ -218,9 +213,6 @@ def Spiral_R30(m):      # 2 turns left, drops 42
     for i in range(n+1):
         a=4*pi*i/n;s=min(1,min(i,n-i)/14);P.append((-30+30*cos(a),30*sin(a),-42*i/n));b=.22*s;up.append((-sin(b)*cos(a),-sin(b)*sin(a),cos(b)))
     track(m,P,12,up,'Rainbow',norm=True,vt=6,ribs=6,rail=True)
-    beam_truss(m,(-30,0,-60),(-30,0,16),5,.28);m.ball((-30,0,18.5),3.4,'Glow')
-    for k in range(9):
-        a=4*pi*(k+.5)/9;z=-42*(k+.5)/9-1.6;m.cyl((-30+2.4*cos(a),2.4*sin(a),z-3),(-30+24*cos(a),24*sin(a),z),.45,'Steel',n=8)
 @mod
 def Tube_100(m):
     L=100;r=10;n=28;V=[];F=[];U=[];k=25

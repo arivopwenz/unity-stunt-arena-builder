@@ -9,9 +9,12 @@ MENU "Stunt Main"
 3  Pasang kamera bebas dan kamera tiap stage
 4  Buat versi EXE 60 FPS
 5  Pasang ragdoll dan barisan NPC (model NPC: scripts/character/npc_ringan.py)
-Tes Tombol / Tes FPS / Tes Ragdoll / Tes FPS EXE
+7  Pasang film pembuka, roar, dan kepala raksasa melayang (ulangi setelah menu 5;
+   butuh Assets/StuntMain/Kepala/Kepala_<nama>.fbx dari scripts/character/kepala_melayang.py)
+Tes Tombol / Tes FPS / Tes Ragdoll / Tes Film / Tes Kepala / Tes FPS EXE
 
 TOMBOL
 WASD jalan/gas   Shift lari   E naik/turun motor   Spasi lompat   P joget   G ragdoll   R ke start
 1-9, 0 ganti karakter   , (koma) kamera drone   klik kanan + geser lihat   scroll jarak
 F kamera bebas (WASD, E/Q, Shift, scroll kecepatan, Z/X zoom)   [ ] kamera stage   H tampilkan karakter
+O putar film pembuka   Spasi/Enter/Esc lewati film

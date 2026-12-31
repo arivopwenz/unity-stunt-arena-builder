@@ -63,6 +63,10 @@ namespace StuntMain
                 Tekan(Key.W); dt.Clear(); yield return new WaitForSecondsRealtime(3.4f); int jatuh = bar.Jatuh; Tekan(Key.S); yield return new WaitForSecondsRealtime(3f); jatuh = Mathf.Max(jatuh, bar.Jatuh); Tekan(); Ukur(nm[i]); Tulis("   NPC jatuh " + jatuh);
             }
             for (int i = 0; i < b.JumlahStage; i++) { b.KeStage(i); yield return new WaitForSecondsRealtime(1.2f); dt.Clear(); yield return new WaitForSecondsRealtime(2.5f); Ukur("kamera " + b.kameraStage.GetChild(i).name); }
+            b.Keluar(); yield return new WaitForSecondsRealtime(1f);
+            FilmPembuka f = Camera.main.GetComponent<FilmPembuka>(); f.Mulai(); dt.Clear(); int ke = 0; string nm2 = f.Nama;
+            while (f.Aktif) { if (f.Ke != ke) { Ukur("film " + nm2); ke = f.Ke; nm2 = f.Nama; } yield return null; }
+            Ukur("film " + nm2);
             Tulis("SELESAI");
             Application.Quit();
         }

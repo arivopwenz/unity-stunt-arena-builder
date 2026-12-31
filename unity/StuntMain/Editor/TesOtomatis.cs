@@ -26,11 +26,14 @@ namespace StuntMain
         static int frameTerakhir;
         static float yawMaks, rollMaks, pitchMaks, yawLama;
 
-        static bool profil, ragdoll, singkat;
+        static bool profil, ragdoll, singkat; static int film;
         [MenuItem("Stunt Main/Tes Tombol", false, 40)] static void Tombol() { profil = false; ragdoll = false; Mulai(); }
         [MenuItem("Stunt Main/Tes FPS", false, 41)] static void Fps() { profil = true; Mulai(); }
         [MenuItem("Stunt Main/Tes Ragdoll", false, 43)] static void Rag() { profil = false; ragdoll = true; singkat = false; Mulai(); }
         [MenuItem("Stunt Main/Tes Barisan", false, 44)] static void Bar() { profil = false; ragdoll = true; singkat = true; Mulai(); }
+
+        [MenuItem("Stunt Main/Tes Film", false, 45)] static void Fil() { film = 1; Mulai(); }
+        [MenuItem("Stunt Main/Tes Kepala", false, 46)] static void Kep() { film = 2; Mulai(); }
 
         static void Mulai()
         {
@@ -52,7 +55,7 @@ namespace StuntMain
                 kb = InputSystem.AddDevice<Keyboard>("KeyboardTes");
                 Application.logMessageReceived += Log;
                 Application.onBeforeRender += Frame;
-                jalan = profil ? Profil() : ragdoll ? TesRagdoll() : Skenario(); tunggu = 0;
+                int fl = film; film = 0; jalan = fl == 1 ? TesFilm() : fl == 2 ? TesKepala() : profil ? Profil() : ragdoll ? TesRagdoll() : Skenario(); tunggu = 0;
                 EditorApplication.update += Langkah;
             }
             else if (s == PlayModeStateChange.ExitingPlayMode) Bersih();
@@ -240,7 +243,7 @@ namespace StuntMain
             Tulis("penyapu: jatuh=" + g.Pemain.Jatuh + " setelah " + tt.ToString("F1") + " d, laju " + g.Pemain.Tubuh.Kecepatan); yield return 0.35f; Foto("22_penyapu"); yield return 3f;
             float tn = 0f; while ((g.Pemain.Jatuh || ny.Mati) && tn < 15f) { tn += 0.2f; yield return 0.2f; }
             Tulis("   sesudahnya " + g.Pemain.transform.position + " mati=" + ny.Mati);
-            // tabrak barisan NPC
+            // bowling karakter2 lalu karakter7
             foreach (object o in Bowling(g, bar, new Vector3(0f, 92.05f, 286f), 0f, "runway", 3.4f)) yield return (float)o;
             foreach (object o in Bowling(g, bar, new Vector3(-105f, 8.05f, 230f), 180f, "dermaga", 4f)) yield return (float)o;
             foreach (object o in Bowling(g, bar, new Vector3(-105f, 4.05f, 20f), 180f, "finish", 3f)) yield return (float)o;
@@ -301,6 +304,51 @@ namespace StuntMain
             Tulis(nama + ": NPC jatuh " + maks + ", laju saat kena " + lajuKena.ToString("F0") + ", sekarang " + g.Pemain.bike.transform.position + " laju " + g.Pemain.bike.Kecepatan.magnitude.ToString("F0") + " diMotor=" + g.Pemain.OnBike);
             Ukur(nama);
             Tekan(Key.S); yield return 1.5f; Tekan(); 
+        }
+
+        static IEnumerator TesFilm()
+        {
+            Camera cam = Camera.main; FilmPembuka f = cam.GetComponent<FilmPembuka>(); GantiKarakter g = cam.GetComponent<GantiKarakter>();
+            yield return 4f;
+            Tekan(Key.O); yield return 0.15f; Tekan(); yield return 0.2f;
+            Tulis("film aktif=" + f.Aktif + " shot " + f.Jumlah);
+            Nol(); int ke = -1; float mulai = Time.time; int sub = 0;
+            while (f.Aktif && Time.time - mulai < 300f)
+            {
+                if (f.Ke != ke) { ke = f.Ke; sub = 0; Tulis("shot " + ke + " " + f.Nama); }
+                if (ke == 0) { if (f.Maju > (sub + 0.5f) / 9f && sub < 9) { Foto("30_00_" + sub); sub++; } }
+                else if (f.Nama.StartsWith("Roar")) { if (sub == 0 && f.Maju > 0.12f) { sub = 1; Foto("30_" + ke.ToString("00") + "_a"); } else if (sub == 1 && f.Maju > 0.45f) { sub = 2; Foto("30_" + ke.ToString("00") + "_b"); } }
+                else if (sub == 0 && f.Maju > (f.Nama.StartsWith("Barisan") ? 0.4f : f.Nama.Contains("semua") ? 0.62f : 0.5f)) { sub = 1; Foto("30_" + ke.ToString("00")); }
+                yield return 0.05f;
+            }
+            Tulis("film selesai setelah " + (Time.time - mulai).ToString("F0") + " d"); Ukur("film");
+            yield return 1.2f; Foto("31_sesudah");
+            Tulis("sesudah: ikut=" + cam.GetComponent<KameraStunt>().enabled + " ganti=" + g.enabled + " pemain " + g.Pemain.name + " " + g.Pemain.transform.position + " aktif " + g.karakter.Count(k => k.gameObject.activeSelf) + " kendali " + g.Pemain.playerControlled);
+            Vector3 a = g.Pemain.transform.position; Tekan(Key.W); yield return 1.5f; Tekan(); Tulis("jalan " + Vector3.Distance(a, g.Pemain.transform.position).ToString("F1")); yield return 4f;
+            Tekan(Key.O); yield return 0.15f; Tekan(); yield return 2f; Tekan(Key.Space); yield return 0.15f; Tekan(); yield return 0.5f; Tulis("lewati: aktif=" + f.Aktif + " pemain " + g.Pemain.transform.position);
+        }
+
+        static IEnumerator TesKepala()
+        {
+            Camera cam = Camera.main; GantiKarakter g = cam.GetComponent<GantiKarakter>(); KameraBebas kb2 = cam.GetComponent<KameraBebas>(); KameraStunt ks = cam.GetComponent<KameraStunt>();
+            yield return 4f;
+            Vector4[] v = { new Vector4(0, 150.05f, -12, 0), new Vector4(0, 150.05f, 125, 0), new Vector4(0, 92.05f, 282, 0), new Vector4(0, 92.05f, 380, 0), new Vector4(0, 92.05f, 432, 0), new Vector4(12, 82.05f, 608, 0), new Vector4(-105, 82.05f, 545, 180), new Vector4(-105, 8.05f, 228, 180), new Vector4(-105, 8.05f, 160, 180), new Vector4(-105, 4.05f, 18, 180) };
+            for (int i = 0; i < v.Length; i++)
+            {
+                if (!g.Pemain.OnBike) g.Pemain.NaikLangsung();
+                g.Pemain.bike.Pindah(new Vector3(v[i].x, v[i].y, v[i].z), Quaternion.Euler(0f, v[i].w, 0f), Vector3.zero); ks.Langsung(); yield return 2.2f; Foto("32_pandang_" + i.ToString("00")); yield return 0.3f;
+            }
+            g.KeStart(); yield return 0.5f;
+            g.Ganti(6); yield return 0.3f; if (g.Pemain.OnBike) { Tekan(Key.E); yield return 0.15f; Tekan(); yield return 5f; }
+            yield return 1.5f; Foto("33_karakter7_idle"); yield return 0.3f;
+            // pahlawan datang ke barisan karakter7 lalu menyeruduk
+            g.Ganti(0); yield return 0.3f; g.Pemain.NaikLangsung();
+            g.Pemain.bike.Pindah(new Vector3(0f, 92.05f, 379f), Quaternion.identity, Vector3.zero); ks.Langsung(); yield return 1.4f; Foto("33_karakter7_roar"); yield return 0.3f;
+            BarisanNPC bar = Object.FindAnyObjectByType<BarisanNPC>(); NPC[] n = bar.GetComponentsInChildren<NPC>(true);
+            Tulis("roar npc " + n.Count(x => x.pose != null && x.pose.SedangRoar)); yield return 2f;
+            Tekan(Key.W); int maks = 0; for (int i = 0; i < 60; i++) { yield return 0.05f; maks = Mathf.Max(maks, bar.Jatuh); if (i == 36) Foto("33_karakter7_serudug"); }
+            Tekan(); Tulis("karakter7 jatuh " + maks); yield return 0.5f;
+            for (int i = 0; i < kb2.JumlahStage; i++) { kb2.KeStage(i); yield return 0.7f; Foto("34_stage_" + (i + 1).ToString("00")); yield return 0.25f; }
         }
 
         static IEnumerator Profil()

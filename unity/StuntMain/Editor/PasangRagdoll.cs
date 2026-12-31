@@ -30,17 +30,17 @@ namespace StuntMain.EditorTools
             }
             GameObject lama = GameObject.Find("NPC");
             if (lama != null) UnityEngine.Object.DestroyImmediate(lama);
-            GameObject npcA = Buat("Karakter2_NPC", data.karakter.First(x => x.nama == "Karakter2"), 0.916f, ref log);
-            GameObject npcB = Buat("Karakter7_NPC", data.karakter.First(x => x.nama == "Karakter7"), 1.176f, ref log);
+            GameObject karakter2 = Buat("Karakter2_NPC", data.karakter.First(x => x.nama == "Karakter2"), 0.916f, ref log);
+            GameObject karakter7 = Buat("Karakter7_NPC", data.karakter.First(x => x.nama == "Karakter7"), 1.176f, ref log);
             GameObject akar = new GameObject("NPC");
             BarisanNPC m = akar.AddComponent<BarisanNPC>();
             m.tabrak = Klip("StuntSuara/Audio/Tabrakan"); m.jatuh = Klip("StuntSuara/Audio/Mendarat"); m.teriak = Klip("StuntMain/Audio/Teriak_Berat");
             Physics.SyncTransforms();
             // menghadap ke arah datangnya pemain, barisan memanjang ke belakang
-            log += Baris(akar.transform, "Karakter2 3x9 - 05 Runway", npcA, new Vector3(0f, 92f, 316f), 180f, 3, 9, 2.7f, 2.4f);
-            log += Baris(akar.transform, "Karakter2 3x9 - 16 Dermaga", npcA, new Vector3(-105f, 8f, 214f), 0f, 3, 9, 2.7f, 2.4f);
-            log += Baris(akar.transform, "Karakter7 3x3 - 06 Bandul dan Palu", npcB, new Vector3(0f, 92f, 411f), 180f, 3, 3, 2.4f, 2.4f);
-            log += Baris(akar.transform, "Karakter7 3x3 - 18 Finish", npcB, new Vector3(-105f, 4f, -7f), 0f, 3, 3, 2.4f, 2.4f);
+            log += Baris(akar.transform, "Karakter2 3x9 - 05 Runway", karakter2, new Vector3(0f, 92f, 316f), 180f, 3, 9, 2.7f, 2.4f);
+            log += Baris(akar.transform, "Karakter2 3x9 - 16 Dermaga", karakter2, new Vector3(-105f, 8f, 214f), 0f, 3, 9, 2.7f, 2.4f);
+            log += Baris(akar.transform, "Karakter7 3x3 - 06 Bandul dan Palu", karakter7, new Vector3(0f, 92f, 411f), 180f, 3, 3, 2.4f, 2.4f);
+            log += Baris(akar.transform, "Karakter7 3x3 - 18 Finish", karakter7, new Vector3(-105f, 4f, -7f), 0f, 3, 3, 2.4f, 2.4f);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             AssetDatabase.SaveAssets();
