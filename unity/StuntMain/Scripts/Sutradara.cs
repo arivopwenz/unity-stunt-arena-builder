@@ -337,8 +337,13 @@ namespace StuntMain
 
         void FixedUpdate()
         {
-            if (ke < 1 || ke > 10 || !menyetir || !P.OnBike || B.DiTanah || kini == null) return;
+            if (ke < 1 || ke > 10 || !menyetir || !P.OnBike || kini == null) return;
             Rigidbody r = B.GetComponent<Rigidbody>(); Vector3 v = r.linearVelocity, pos = r.position;
+            // ancang-ancang lompat cincin: laju harus penuh di bibir ramp, kalau tidak motor jatuh sebelum platform finish
+            bool lompat = kini == utama && utama.prog > utama.nama["cincin"] + 40f && utama.prog < utama.nama["finish"] - 1f;
+            if (lompat && B.DiTanah && pos.z > 60f) { float l = v.magnitude; if (l > 3f && l < 32f) { v *= Mathf.MoveTowards(l, 32f, 26f * Time.fixedDeltaTime) / l; r.linearVelocity = v; } }
+            if (B.DiTanah) return;
+            if (lompat && pos.z < 62f && pos.z > 17f && pos.y < 5.6f && pos.y > 1f) v.y = Mathf.Max(v.y, (5.6f - pos.y) * 7f);
             if (v.y < -21f && pos.y > kini.Di(kini.prog).y - 4f) v.y = -21f;
             if (kini == utama && utama.prog > utama.nama["loop"] + 145f && utama.prog < utama.nama["plaza"] + 4f)
             {
@@ -387,7 +392,7 @@ namespace StuntMain
                 float putar = 2f * Mathf.Max(v, 3f) * Mathf.Sin(sudut) / Mathf.Max(3f, l.magnitude) * Mathf.Rad2Deg;
                 belok = Mathf.Clamp(putar * 1.12f / b.turnRate, -1f, 1f);
                 float mau = Mathf.Min(kini.Laju(kini.prog + v * 0.3f), kini == utama ? 99f : kini.Laju(kini.prog + v * 0.75f)) * (loop ? 1f : kaliLaju);
-                if (hindari && !loop) mau = PilihLaju(mau);
+                if (hindari && !loop && !(kini == utama && utama.prog > utama.nama["cincin"] + 20f)) mau = PilihLaju(mau);
                 gas = Mathf.Clamp01(mau / b.topSpeed); rem = v > mau + (kini == utama ? 4f : 2f) && b.DiTanah && !loop;
                 b.Throttle = gas; b.Turn = belok; b.Braking = rem;
                 RoarKalauDekat(pos, v);
@@ -571,6 +576,9 @@ namespace StuntMain
             if (aum) { if (pk != null) pk.Roar(0.35f); yield return Tunggu(0.75f); suara.PlayOneShot(Aum[i] == "H" ? film.roarKarakter2 : Aum[i] == "T" ? film.roarKarakter6 : film.roarKarakter7, 0.85f); yield return Tunggu(2.3f); }
             else { mo.motion = i % 3 == 0 ? MotionType.Wave : i % 3 == 1 ? MotionType.DanceGroove : MotionType.DanceDisco; yield return Tunggu(3f); }
             mo.motion = MotionType.Idle;
+            // bandul dan palu yang cuma menyerempet tidak mendorong motor mundur; karakter 5 dan 9 sengaja dibiarkan bisa terhantam
+            bool tembus = i != 5 && i != 9; Collider[] km = B.GetComponentsInChildren<Collider>(true);
+            foreach (Rintang rt in rintang) if (rt.o.name.StartsWith("Pendulum") || rt.o.name.StartsWith("Hammer")) foreach (Collider c in rt.o.GetComponentsInChildren<Collider>(true)) foreach (Collider m in km) if (!c.isTrigger && !m.isTrigger && m.enabled && m.gameObject.activeInHierarchy) Physics.IgnoreCollision(c, m, tembus);
             // 2. jalan
             P.Mount(); float tn = detikVideo; while ((P.Busy || !P.OnBike) && detikVideo - tn < 8f) yield return null;
             Tulis("naik motor " + (detikVideo - tn).ToString("F1") + " detik, berhasil=" + P.OnBike);

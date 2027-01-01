@@ -26,6 +26,12 @@ Segmen 0 = film pembuka, 1-10 = karakter, 11 = penutup.
 
 Sekitar 22 menit 4K30 pada 26 Mbps = 4,3 GB dan 2-3 jam di Radeon 610M. Cek sisa disk untuk bagian **dan** hasil gabungannya.
 
+`Perintah.txt` boleh diisi rantai penuh (Buka Map, 9, Buka Ulang Unity, diulang 12 kali). Baris dihapus sebelum dijalankan dan menunggu Play selesai, jadi rantainya bertahan walau Unity dibuka ulang.
+
+## Gagal yang ditemukan saat latihan
+- **Jatuh sebelum platform finish:** laju di bibir ramp kurang dari 32 m/s. Sopir menambah gas sampai penuh dan tidak lagi mengerem karena rintangan jauh.
+- **Motor terdorong mundur 40 m oleh bandul tanpa pengendaranya terlempar:** tabrakan bandul dan palu dengan motor diabaikan, kecuali untuk karakter yang memang dibiarkan terhantam.
+
 ## Menerjang barisan
 - Tetap di motor, lurus sambil zigzag. Tidak turun, tidak putar balik.
 - Jalur zigzag dipilih dari 96 gabungan panjang gelombang, lebar, dan fase: yang paling banyak menyapu barisan itu.
