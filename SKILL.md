@@ -1,6 +1,6 @@
 ---
 name: unity-stunt-arena-builder
-description: Membangun game atau scene video stunt 3D di Unity URP dari nol - arena modular, motor dan animasi naik-turun, grafik sinematik, SFX sintetis, tes FPS, kamera bebas dan drone, ragdoll, barisan NPC, film pembuka, kepala raksasa melayang, build EXE 60 FPS, perekam 4K, dan pemasangan otomatis ke project. Pakai saat diminta membuat arena stunt, environment, kendaraan, atau paket .unitypackage untuk Unity.
+description: Membangun game atau scene video stunt 3D di Unity URP dari nol - arena modular, motor dan animasi naik-turun, grafik sinematik, SFX sintetis, tes FPS, kamera bebas dan drone, ragdoll, barisan NPC, film pembuka, kepala dan patung raksasa, banyak map bertema dari satu arena, perekam gameplay 4K otomatis, build EXE 60 FPS, dan pemasangan otomatis ke project. Pakai saat diminta membuat arena stunt, map bertema, environment, kendaraan, rekaman gameplay, atau paket .unitypackage untuk Unity.
 ---
 
 # Unity Stunt Arena Builder
@@ -53,7 +53,8 @@ Skeleton humanoid dengan nama tulang seragam di semua karakter, tipe rig **Gener
 | `StuntRider` | `StuntBike` (fisika arcade), `BikeRider` (naik/turun), `StuntInput` (Input System lama dan baru), `StuntCamera` |
 | `StuntGrafik` | Langit HDR, volumetrik, pantulan planar, subsurface, partikel, color grading, perekam 4K |
 | `StuntSuara` | 20 SFX, suara mesin bergigi, rintangan, tes FPS |
-| `StuntMain` | Third person, drone, kamera bebas, kamera tiap stage, ganti karakter, lompat, mati di laut, NPC, film pembuka, kepala melayang, 60 FPS, build EXE, tes otomatis |
+| `StuntMain` | Third person, drone, kamera bebas, kamera tiap stage, ganti karakter, lompat, mati di laut, NPC, film pembuka, kepala melayang, 60 FPS, build EXE, tes otomatis, pembuat map bertema, sutradara rekaman |
+| `StuntPeta` | Shader laut, patung, dan hologram; model serta tekstur lima tema (neon, lava, es, permen, galaksi) |
 | `Installer` | Pemasang bertahap yang tahan domain reload, dan `Perintah.cs` untuk menjalankan menu dari file |
 
 `StuntRider` disalin ke project sebagai `Assets/StuntCharacters`.
@@ -70,17 +71,24 @@ Lihat [references/gameplay-kamera-ragdoll.md](references/gameplay-kamera-ragdoll
 ### 9. Film pembuka dan kepala raksasa melayang
 Lihat [references/film-dan-kepala-melayang.md](references/film-dan-kepala-melayang.md). Lintasan dan kepala melayang tanpa penyangga; kepala punya versi kecil dan super raksasa.
 
-### 10. Kemas dan pasang
+### 10. Map bertema
+Lihat [references/map-bertema.md](references/map-bertema.md). Satu arena menjadi lima dunia tanpa mengubah scene dasar. Model dan teksturnya dibuat di `scripts/peta`.
+
+### 11. Rekam gameplay otomatis
+Lihat [references/rekaman-otomatis.md](references/rekaman-otomatis.md). Selalu latihan di resolusi kecil sebelum merekam 4K.
+
+### 12. Kemas dan pasang
 Lihat [references/pasang-otomatis.md](references/pasang-otomatis.md) untuk format `.unitypackage`, `.meta`, dan pemasang otomatis.
 
-### 11. Tes sebelum bilang selesai
+### 13. Tes sebelum bilang selesai
 - [ ] Tidak ada `error CS` di `Logs/Editor.log`
 - [ ] Tidak ada objek pink (shader gagal)
 - [ ] Play: jalan, naik, gas, rem, turun
 - [ ] FPS diukur di kedua mode (F8), angkanya dilaporkan apa adanya
 - [ ] `Tes Tombol` dan `Tes Ragdoll` selesai tanpa error, fotonya dilihat
 - [ ] `Tes Film` dan `Tes Kepala`: wajah utuh di foto, `film.txt` tanpa TEMBUS, TUMPUK, KENA
-- [ ] FPS versi EXE diukur (`Tes FPS EXE`)
+- [ ] FPS versi EXE diukur (`Tes FPS EXE`, atau `Tes FPS EXE Semua Map`)
+- [ ] Tiap map: lembar foto dilihat, satu karakter sampai finish, angka NPC jatuh dicatat
 - [ ] Rekaman video dibuka dengan `ffprobe`, bukan hanya dilihat ukurannya
 - [ ] Yang belum dites disebutkan ke pengguna
 
@@ -98,6 +106,9 @@ Lihat [references/pasang-otomatis.md](references/pasang-otomatis.md) untuk forma
 | Karakter tembus lantai saat tersendat | Raycast lebih pendek dari jarak jatuh satu frame | Hitung panjangnya dari kecepatan frame itu |
 | Ragdoll terpelintir | Sendi dibuat di tengah animasi | Buat di pose istirahat, lalu kembalikan pose |
 | Kepala melayang terlihat bolong dari bawah | Leher terpotong tanpa tutup | `tutup_lubang` di `kepala_melayang.py` |
+| Pose jongkok berkendara terbawa setelah terlempar | Parameter `Riding` masih menyala | Matikan dan putar `Locomotion` di `BikeRider.Lepas` |
+| Kamera menembus lintasan di loop | Titik pandang memakai atas dunia, bukan atas motor | Ayunkan kamera ke samping lingkaran selama loop (`KameraStunt`) |
+| NPC ditabrak satu per satu terasa lambat | Hanya yang tersentuh yang jatuh | `BarisanNPC.sapuMotor` dan jalur zigzag |
 | Platform "melayang" masih tampak berpenyangga | Kaki modul atau alas tiang properti ada di bawah permukaan | Hapus kakinya, naikkan alas tiangnya |
 
 ## Cara bekerja dengan pengguna

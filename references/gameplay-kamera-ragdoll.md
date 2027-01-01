@@ -3,6 +3,8 @@
 ## Kamera yang tidak bikin pusing (`KameraStunt.cs`)
 - Horizon selalu datar. Kamera tidak pernah ikut miring bersama motor.
 - Yaw memakai `SmoothDampAngle` (0,55 detik, maksimum 95 derajat/detik) dan ditahan saat motor terbalik di loop.
+- Di loop kamera berayun ke samping lingkaran (0,75 detik), mengikuti motor satu putaran penuh, lalu kembali ke belakang.
+- Saat ngebut pandangan melebar 9 derajat dan kamera mendekat 0,9 m.
 - Motion blur mati total di FPS rendah.
 - Drone memakai laju pemain untuk mendahului: `titik + laju * waktuHalus`. Tanpa ini pemain keluar dari gambar saat ngebut.
 - `KameraBebas.cs` menonaktifkan karakter, dan `PasangKameraStage.cs` mencari angle tiap stage dengan raycast (stage terlihat, matahari di belakang kamera). Selalu lihat fotonya; sebagian tetap perlu dipilih manual.
@@ -35,6 +37,18 @@
 | Ringan di editor | 35-57 | 3-38 |
 | EXE, naik motor | 59,9 | 51 |
 | EXE, menabrak 27 NPC | 59,9 | 49 |
+
+Lima map dalam satu kali jalan, Unity Editor masih terbuka di belakang (RAM 6 GB):
+
+| Map | Naik motor | 1% terendah |
+|---|---|---|
+| Kota Neon | 59,6 | 39,5 |
+| Gunung Lava | 35,5 | 1,4 (sekali tersendat 2,4 detik) |
+| Kerajaan Es | 53,1 | 8,0 |
+| Negeri Permen | 57,4 | 19,9 |
+| Stasiun Galaksi | 60,0 | 58,5 |
+
+Sendatan panjang itu kemungkinan dari RAM yang penuh, belum diukur ulang dengan editor ditutup.
 
 ## Tes otomatis
 `TesOtomatis.cs` menekan tombol lewat keyboard virtual Input System, memotret, dan menulis log. `Perintah.cs` menjalankan menu dari `Perintah.txt`, jadi Unity bisa dikendalikan dari file tanpa mengambil layar pengguna.

@@ -116,13 +116,15 @@ namespace StuntMain
             }
         }
 
-        static readonly int[] Urut = { 4, 2, 7, 1, 9, 6, 5, 0, 3, 8 }; // urutan dari kiri ke kanan: yang besar di tengah
+        [Tooltip("Urutan pahlawan dari kiri ke kanan, beda tiap map")] public int[] urut = { 4, 2, 7, 1, 9, 6, 5, 0, 3, 8 };
+        [Tooltip("0 = sebaris, 1 = anak panah, 2 = setengah lingkaran, 3 = dua baris")] public int formasi;
         Vector3 Tempat(int karakter)
         {
-            int u = Mathf.Max(0, Array.IndexOf(Urut, karakter));
+            int u = Mathf.Max(0, Array.IndexOf(urut, karakter));
             float x = (u - 4.5f) * 2.7f;
-            return new Vector3(x, 150f, -30f - Mathf.Abs(x) * 0.12f);
+            return new Vector3(x, 150f, Garis(x) - (formasi == 3 && u % 2 == 1 ? 1.7f : 0f));
         }
+        float Garis(float x) { float a = Mathf.Abs(x); return formasi == 1 ? -33f + a * 0.34f : formasi == 2 ? -30f - x * x * 0.022f : -30f - a * 0.12f; }
 
         // ------------------------------------------------------------ daftar shot
         void Susun()
@@ -140,13 +142,13 @@ namespace StuntMain
             // 4. rintangan, kecepatan normal
             Putar("Penyapu", new Vector3(0f, 151.5f, 42f), 24f, 8f, 210f, 62f, 3.4f, 46f);
             Putar("Gelondong duri", new Vector3(0f, 152f, 101f), 30f, 10f, 200f, -58f, 3.4f, 48f);
-            Putar("Bandul dan palu", new Vector3(0f, 100f, 394f), 34f, 4f, 205f, 50f, 3.4f, 52f);
+            Putar("Bandul dan palu", new Vector3(0f, 100f, 394f), 33f, 5f, 262f, 34f, 3.4f, 52f);
             Putar("Loop", new Vector3(6f, 112f, 456f), 52f, 0f, 150f, 55f, 3.4f, 52f);
             Putar("Gerbang hiu", new Vector3(-105f, 94f, 530f), 48f, 14f, 195f, 26f, 3.4f, 52f);
             Putar("Mesin penghancur", new Vector3(-105f, 86f, 474f), 26f, 7f, 40f, -60f, 3.4f, 48f);
-            Putar("Cincin", new Vector3(-105f, 12f, 105f), 74f, 24f, 20f, 26f, 3.4f, 52f);
+            Putar("Cincin", new Vector3(-105f, 12f, 105f), 74f, 24f, 44f, 26f, 3.4f, 52f);
             // 5. para pahlawan di map awal, pelan-pelan
-            Tambah("Pahlawan: menyusuri barisan", 13f, null, (u, w) => { float x = Mathf.Lerp(12.3f, -12.3f, Mulus(u, 0.12f)); float z = -30f - Mathf.Abs(x) * 0.12f; Kamera(new Vector3(x + 0.9f, 151.7f, z - 4.7f), new Vector3(x - 0.4f, 151.45f, z), 50f); });
+            Tambah("Pahlawan: menyusuri barisan", 13f, null, (u, w) => { float x = Mathf.Lerp(12.3f, -12.3f, Mulus(u, 0.12f)); float z = Garis(x) - (formasi == 3 ? 1f : 0f); Kamera(new Vector3(x + 0.9f, 151.7f, z - 4.7f), new Vector3(x - 0.4f, 151.45f, z), 50f); });
             Tambah("Pahlawan: semua", 8f, () => { Roar(1, 2.6f); Roar(6, 2.8f); Roar(5, 2.7f); roarSudah = false; }, (u, w) =>
             {
                 Geser(new Vector3(-2.5f, 151.2f, -49f), new Vector3(1.2f, 152.0f, -45.2f), new Vector3(0f, 151.7f, -30f), u, 52f);

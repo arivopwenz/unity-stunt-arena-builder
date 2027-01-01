@@ -38,6 +38,7 @@ namespace StuntMain
             Bunyi(k, p + Vector3.up * 2f + Vector3.right * 3f, 0.8f, Random.Range(1.08f, 1.18f));
         }
 
+        [Tooltip("Motor yang ngebut ikut menyapu NPC sejauh ini di kiri dan kanannya (m)")] public float sapuMotor = 2.1f;
         NPC[] semua;
         GantiKarakter ganti;
         AudioSource[] suara;
@@ -113,6 +114,18 @@ namespace StuntMain
                 float jr = jarakRoar + (p.OnBike ? p.bike.Kecepatan.magnitude * 0.55f : 0f);
                 foreach (NPC x in semua)
                     if (x.Sekarang == NPC.Keadaan.Baris && Time.time > x.RoarLagi && (x.transform.position - h).sqrMagnitude < jr * jr) { jedaRoar = 1.5f; RoarSemua(x.transform.position, 24f, 0f); break; }
+            }
+            // motor menerjang lurus: yang di kiri dan kanan jalur ikut terpental, tidak perlu ditabrak satu per satu
+            if (p != null && p.isActiveAndEnabled && p.OnBike && p.bike != null && !p.bike.Rebahan)
+            {
+                Vector3 v = p.bike.Kecepatan, m = p.bike.transform.position, arah = v.normalized, kanan = Vector3.Cross(Vector3.up, arah); float laju = v.magnitude, lebar = sapuMotor * Mathf.InverseLerp(5f, 15f, laju) * Mathf.Lerp(0.9f, 1.15f, p.bike.size - 0.5f);
+                if (lebar > 0.3f)
+                    foreach (NPC x in semua)
+                    {
+                        if (!x.Berdiri) continue; Vector3 d = x.transform.position - m; if (Mathf.Abs(d.y) > 2.5f) continue;
+                        float maju = Vector3.Dot(d, arah), sisi = Vector3.Dot(d, kanan); if (maju < -0.8f || maju > 1.5f || Mathf.Abs(sisi) > lebar) continue;
+                        x.Jatuhkan(v * Random.Range(0.5f, 0.8f) + kanan * (Mathf.Sign(sisi) * laju * Random.Range(0.22f, 0.4f)) + Vector3.up * (1.2f + laju * Random.Range(0.10f, 0.22f)), x.transform.position + Vector3.up * 1.1f - kanan * Mathf.Sign(sisi) * 0.4f, true);
+                    }
             }
             for (int i = 0; i < semua.Length; i++)
             {

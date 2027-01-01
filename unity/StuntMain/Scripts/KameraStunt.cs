@@ -18,6 +18,7 @@ namespace StuntMain
         [Tooltip("Detik sampai kamera ikut berbelok. Makin besar makin tenang")] public float lambatBelok = 0.55f;
         [Tooltip("Kecepatan putar maksimum (derajat/detik)")] public float putarMaks = 95f;
         public float fov = 58f;
+        [Tooltip("Pandangan melebar saat ngebut (derajat)")] public float fovNgebut = 9f;
 
         [Header("Drone")]
         public float droneJarak = 34f;
@@ -30,7 +31,8 @@ namespace StuntMain
 
         Camera cam;
         Vector3 fokus, fokusDrone, laju, lajuDrone, titikLama, lajuTarget;
-        float yaw, lajuYaw, pitch, zoom = 1f, jarak, campur, sudutDrone, naikDrone, jedaMouse;
+        float yaw, lajuYaw, pitch, zoom = 1f, jarak, campur, sudutDrone, naikDrone, jedaMouse, rasaNgebut, campurLoop;
+        bool diLoop; Vector3 pusatLoop, posLoop;
         readonly RaycastHit[] kena = new RaycastHit[16];
 
         void OnEnable()
@@ -50,11 +52,17 @@ namespace StuntMain
             yaw = t.eulerAngles.y; lajuYaw = 0f; jarak = 0f;
             fokus = Titik(); fokusDrone = fokus;
             laju = lajuDrone = lajuTarget = Vector3.zero; titikLama = fokus;
-            sudutDrone = yaw + 150f;
+            sudutDrone = yaw + 150f; diLoop = false; campurLoop = 0f;
         }
 
         Transform Badan() { return target.OnBike && target.bike != null ? target.bike.transform : target.transform; }
-        Vector3 Titik() { return Badan().position + Vector3.up * (target.OnBike ? 1.25f : 1.45f); }
+        Vector3 Titik()
+        {
+            if (!target.OnBike || target.bike == null) return Badan().position + Vector3.up * 1.45f;
+            // di dinding dan langit-langit loop titik pandang masuk ke dalam lingkaran, supaya kamera tidak menembus lintasan
+            Vector3 up = target.bike.transform.up; float balik = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, -0.3f, up.y));
+            return Badan().position + Vector3.Slerp(Vector3.up, up, balik) * Mathf.Lerp(1.25f, 2.6f, balik);
+        }
 
         void LateUpdate()
         {
@@ -112,12 +120,29 @@ namespace StuntMain
             BikeRider.ArahJalan = yaw;
 
             Quaternion arah = Quaternion.Euler(pitch, yaw, 0f);
-            float mau = (target.OnBike || target.Busy ? jarakMotor : jarakJalan) * zoom;
+            float ngebut = target.OnBike ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f, 32f, Mathf.Abs(target.bike.Speed))) : 0f;
+            rasaNgebut = Mathf.Lerp(rasaNgebut, ngebut, 1f - Mathf.Exp(-2.2f * dt));
+            float mau = (target.OnBike || target.Busy ? jarakMotor - 0.9f * rasaNgebut : jarakJalan) * zoom;
             float bebas = Bebas(fokus, arah * Vector3.back, mau, 0.28f);
             // mendekat cepat supaya tidak menembus benda, menjauh pelan
             jarak = jarak <= 0.01f ? bebas : bebas < jarak ? Mathf.Lerp(jarak, bebas, 1f - Mathf.Exp(-18f * dt)) : Mathf.Lerp(jarak, bebas, 1f - Mathf.Exp(-2.2f * dt));
             Vector3 posA = fokus - arah * Vector3.forward * jarak;
             Quaternion rotA = arah;
+
+            // ---------------- loop: kamera berayun ke samping lingkaran supaya seluruh putaran kelihatan, lalu kembali ke belakang
+            StuntBike mb = target.OnBike ? target.bike : null; Vector3 atasMotor = mb != null ? mb.transform.up : Vector3.up;
+            if (!diLoop && mb != null && mb.DiTanah && atasMotor.y < 0.6f && Mathf.Abs(mb.Speed) > 9f)
+            {
+                diLoop = true; pusatLoop = mb.transform.position + atasMotor * 20f; Vector3 d = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward, s = Vector3.Cross(Vector3.up, d);
+                posLoop = pusatLoop + s * 24f - d * 6f - Vector3.up * 3f; if (Bebas(pusatLoop, (posLoop - pusatLoop).normalized, 25f, 0.5f) < 24f) { Vector3 q = pusatLoop - s * 24f - d * 6f - Vector3.up * 3f; if (Bebas(pusatLoop, (q - pusatLoop).normalized, 25f, 0.5f) > 24f) posLoop = q; }
+            }
+            else if (diLoop && (mb == null || atasMotor.y > 0.94f || (mb.transform.position - pusatLoop).sqrMagnitude > 45f * 45f)) diLoop = false;
+            campurLoop = Mathf.MoveTowards(campurLoop, diLoop ? 1f : 0f, dt / 0.75f); float hl = campurLoop * campurLoop * (3f - 2f * campurLoop);
+            if (hl > 0f)
+            {
+                if (diLoop) jarak = mau; posA = Vector3.Lerp(posA, posLoop, hl);
+                rotA = Quaternion.Slerp(rotA, Quaternion.LookRotation(Vector3.Lerp(Badan().position, pusatLoop, 0.18f) - posA), hl);
+            }
 
             // ---------------- drone
             // arah laju dipakai untuk mendahului pemain, supaya tetap di tengah gambar saat ngebut
@@ -144,7 +169,7 @@ namespace StuntMain
                 transform.SetPositionAndRotation(Vector3.Lerp(posA, posB, halus), Quaternion.Slerp(rotA, rotB, halus));
             }
             else transform.SetPositionAndRotation(posA, rotA);
-            cam.fieldOfView = Mathf.Lerp(fov, droneFov, halus);
+            cam.fieldOfView = Mathf.Lerp(Mathf.Lerp(fov + fovNgebut * rasaNgebut, 42f, hl), droneFov, halus);
         }
 
         float Bebas(Vector3 dari, Vector3 arah, float jauh, float jari)

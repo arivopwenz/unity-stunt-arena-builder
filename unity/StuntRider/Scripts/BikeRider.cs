@@ -19,6 +19,7 @@ namespace StuntCharacters
         public bool OnBike { get; private set; }
         public bool Busy { get; private set; }
 
+        const float CepatNaik = 1.35f;      // naik dan turun sedikit lebih sigap
         const float ClipSeconds = 2.8f;     // panjang animasi Mount dan Dismount
         static readonly int RidingId = Animator.StringToHash("Riding");
         static readonly int SteerId = Animator.StringToHash("Steer");
@@ -31,6 +32,7 @@ namespace StuntCharacters
             animator = GetComponent<Animator>();
             motion = GetComponent<CharacterMotion>();
             Tubuh = GetComponent<Ragdoll>();
+            if (GetComponent<GayaPengendara>() == null) gameObject.AddComponent<GayaPengendara>();
             if (bike != null) { bike.Menabrak -= Tertabrak; bike.Menabrak += Tertabrak; }
         }
 
@@ -162,22 +164,25 @@ namespace StuntCharacters
             motion.autoCycle = false;
             Transform point = bike.mountPoint;
             // jalan ke sisi kiri motor
-            float timeout = 8f;
+            float timeout = 8f, lajuNaik = 0f; bool tadiLari = false;
             while (Flat(point.position - transform.position).magnitude > 0.06f && timeout > 0f)
             {
                 timeout -= Time.deltaTime;
-                Vector3 d = Flat(point.position - transform.position);
-                motion.motion = d.magnitude > 0.35f ? MotionType.Walk : MotionType.Idle;
-                transform.position = Vector3.MoveTowards(transform.position, point.position, motion.walkSpeed * Time.deltaTime);
-                if (d.magnitude > 0.35f) transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(d), 420f * Time.deltaTime);
-                else transform.rotation = Quaternion.RotateTowards(transform.rotation, point.rotation, 420f * Time.deltaTime);
+                Vector3 d = Flat(point.position - transform.position); float j = d.magnitude;
+                // lari kecil kalau jauh, melambat dan sudah menghadap motor saat sampai
+                bool lari = j > 1.8f; if (lari) tadiLari = true; else if (j < 1.3f) tadiLari = false;
+                motion.motion = j < 0.22f ? MotionType.Idle : tadiLari ? MotionType.Run : MotionType.Walk;
+                float mau = tadiLari ? motion.runSpeed : motion.walkSpeed * Mathf.Lerp(0.55f, 1.35f, Mathf.InverseLerp(0.1f, 0.7f, j)); lajuNaik = Mathf.MoveTowards(lajuNaik, mau, 7f * Time.deltaTime);
+                transform.position = Vector3.MoveTowards(transform.position, point.position, lajuNaik * Time.deltaTime);
+                Quaternion hadap = Quaternion.Slerp(point.rotation, j > 0.05f ? Quaternion.LookRotation(d) : point.rotation, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 0.95f, j)));
+                transform.rotation = Quaternion.Slerp(transform.rotation, hadap, 1f - Mathf.Exp(-9f * Time.deltaTime));
                 yield return null;
             }
             motion.motion = MotionType.Idle;
             transform.SetParent(point, true);
             Vector3 p0 = transform.localPosition;
             Quaternion r0 = transform.localRotation;
-            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.35f)
+            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.28f)
             {
                 float s = Mathf.SmoothStep(0f, 1f, t);
                 transform.localPosition = Vector3.Lerp(p0, Vector3.zero, s);
@@ -187,9 +192,13 @@ namespace StuntCharacters
             Snap();
             animator.SetFloat(SteerId, 0f);
             animator.SetBool(RidingId, true);
-            yield return new WaitForSeconds(ClipSeconds * 0.76f);
-            bike.StandDown = false;
-            yield return new WaitForSeconds(ClipSeconds * 0.24f + 0.1f);
+            float cepat0 = motion.animationSpeed; motion.animationSpeed = cepat0 * CepatNaik; float lama = ClipSeconds / CepatNaik;
+            yield return new WaitForSeconds(lama * 0.5f);
+            bike.Goyang(26f, -14f); // motor sedikit tertekan saat diduduki
+            yield return new WaitForSeconds(lama * 0.26f);
+            bike.StandDown = false; bike.Goyang(-16f, 0f);
+            yield return new WaitForSeconds(lama * 0.24f + 0.06f);
+            motion.animationSpeed = cepat0;
             OnBike = true;
             bike.Driving = true;
             Busy = false;
@@ -206,9 +215,12 @@ namespace StuntCharacters
             bike.Driving = false;
             OnBike = false;
             animator.SetBool(RidingId, false);
-            yield return new WaitForSeconds(0.35f);
+            float cepat0 = motion.animationSpeed; motion.animationSpeed = cepat0 * CepatNaik;
+            yield return new WaitForSeconds(0.3f);
             bike.StandDown = true;
-            yield return new WaitForSeconds(ClipSeconds - 0.2f);
+            yield return new WaitForSeconds(ClipSeconds / CepatNaik * 0.45f); bike.Goyang(-18f, 8f);
+            yield return new WaitForSeconds(ClipSeconds / CepatNaik * 0.55f - 0.15f);
+            motion.animationSpeed = cepat0;
             transform.SetParent(null, true);
             transform.rotation = Quaternion.LookRotation(Flat(transform.forward));
             bike.Braking = false;
@@ -220,7 +232,10 @@ namespace StuntCharacters
         {
             StopAllCoroutines();
             transform.SetParent(null, true);
-            Busy = false; OnBike = false;
+            if (Busy) motion.animationSpeed = 1f;
+            bool tadiNaik = Busy || OnBike; Busy = false; OnBike = false;
+            // pose berkendara tidak boleh terbawa setelah terlempar atau dipindahkan
+            if (animator != null && animator.isActiveAndEnabled && animator.runtimeAnimatorController != null && (tadiNaik || animator.GetBool(RidingId))) { animator.SetBool(RidingId, false); animator.Play("Locomotion", 0, 0f); }
             BerhentiJatuh();
             motion.motion = MotionType.Idle;
             if (bike != null) { bike.Driving = false; bike.Throttle = 0f; bike.Turn = 0f; bike.Braking = false; bike.StandDown = true; }
@@ -277,7 +292,7 @@ namespace StuntCharacters
 
         void LateUpdate()
         {
-            if (bike != null && (OnBike || Busy)) animator.SetFloat(SteerId, bike.SmoothTurn);
+            if (bike != null && (OnBike || Busy)) animator.SetFloat(SteerId, bike.Setang);
         }
 
         public bool DiUdara { get; private set; }

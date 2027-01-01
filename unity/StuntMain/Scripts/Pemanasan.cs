@@ -15,6 +15,13 @@ namespace StuntMain
         static void Mulai()
         {
             Selesai = Application.isEditor;
+            if (!Application.isEditor) { UnityEngine.SceneManagement.SceneManager.sceneLoaded -= Pindah; UnityEngine.SceneManagement.SceneManager.sceneLoaded += Pindah; }
+            Siapkan();
+        }
+        /// Pindah map dengan tombol M juga dipanaskan dulu
+        static void Pindah(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) { Selesai = false; Siapkan(); }
+        static void Siapkan()
+        {
             if (!Application.isEditor && Camera.main != null && Camera.main.GetComponent<KameraBebas>() != null) new GameObject("Pemanasan").AddComponent<Pemanasan>();
             else Selesai = true;
         }

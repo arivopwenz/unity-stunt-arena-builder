@@ -34,8 +34,27 @@ namespace StuntMain
             Tulis(n + " | rata2 " + (1f / u.Average()).ToString("F1") + " | 1% terendah " + (1f / u.Take(k).Average()).ToString("F1") + " | terburuk " + (u[0] * 1000f).ToString("F0") + " ms | skala " + p.Skala.ToString("F2") + " | " + Screen.width + "x" + Screen.height);
         }
 
+        IEnumerator SemuaMap()
+        {
+            DontDestroyOnLoad(gameObject); file = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "TesMap.txt"); File.WriteAllText(file, SystemInfo.graphicsDeviceName + " " + DateTime.Now + "\n");
+            Application.runInBackground = true; InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus; kb = InputSystem.AddDevice<Keyboard>("KeyboardTes");
+            for (int m = 0; m < 5; m++)
+            {
+                if (m > 0) { Tekan(Key.M); yield return new WaitForSecondsRealtime(0.3f); Tekan(); yield return new WaitForSecondsRealtime(3f); }
+                while (!Pemanasan.Selesai) yield return null; Tulis("== " + UnityEngine.SceneManagement.SceneManager.GetActiveScene().name + " siap pada detik " + Time.realtimeSinceStartup.ToString("F0")); yield return new WaitForSecondsRealtime(4f);
+                GantiKarakter g = Camera.main.GetComponent<GantiKarakter>(); BarisanNPC bar = FindAnyObjectByType<BarisanNPC>(); Tulis("   pahlawan " + g.Pemain.name);
+                Tekan(Key.E); yield return new WaitForSecondsRealtime(0.2f); Tekan(); float t = 0f; while (!g.Pemain.OnBike && t < 15f) { t += Time.unscaledDeltaTime; yield return null; }
+                Tekan(Key.W); dt.Clear(); yield return new WaitForSecondsRealtime(15f); Ukur("   jalan"); Tulis("   sampai di " + g.Pemain.transform.position);
+                Tekan(); g.KeStart(); if (!g.Pemain.OnBike) g.Pemain.NaikLangsung(); g.Pemain.bike.Pindah(new Vector3(0f, 92.05f, 284f), Quaternion.identity, Vector3.forward * 14f); Camera.main.GetComponent<KameraStunt>().Langsung();
+                int jatuh = 0; dt.Clear(); for (t = 0f; t < 4f; t += Time.unscaledDeltaTime) { float z = g.Pemain.bike.transform.position.z; if (Mathf.Repeat(t, 1.1f) < 0.55f) Tekan(Key.W, Key.D); else Tekan(Key.W, Key.A); jatuh = Mathf.Max(jatuh, bar.Jatuh); yield return null; if (z > 372f) break; }
+                Ukur("   tabrak Karakter2 zigzag"); Tulis("   NPC jatuh " + jatuh + ", masih di motor " + g.Pemain.OnBike); Tekan(); yield return new WaitForSecondsRealtime(1f);
+            }
+            Tulis("SELESAI"); Application.Quit();
+        }
+
         IEnumerator Start()
         {
+            if (Environment.GetCommandLineArgs().Contains("-semuamap")) { yield return SemuaMap(); yield break; }
             file = Path.Combine(Directory.GetParent(Application.dataPath).FullName, "TesFPS.txt");
             File.WriteAllText(file, SystemInfo.graphicsDeviceName + " " + SystemInfo.graphicsDeviceType + " " + DateTime.Now + "\n");
             Application.runInBackground = true;

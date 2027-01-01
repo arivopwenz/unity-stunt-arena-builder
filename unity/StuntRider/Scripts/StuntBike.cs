@@ -41,6 +41,24 @@ namespace StuntCharacters
         public bool StandDown { get; set; }
         public float Speed { get; private set; }
         public float SmoothTurn { get; private set; }
+        /// Sudut miring motor sekarang (derajat, positif = ke kanan)
+        public float Kemiringan { get { return miring; } }
+        /// Percepatan maju yang sudah dihaluskan (m/s2)
+        public float Percepatan { get; private set; }
+        /// Posisi setang -1..1
+        public float Setang { get; private set; }
+
+        [Header("Kehalusan")]
+        [Tooltip("Detik sampai setang mencapai belokan penuh. Makin besar makin lembut")] public float lembutBelok = 0.13f;
+        [Tooltip("Pegas kemiringan motor: makin kecil makin berat")] public float pegasMiring = 11f;
+        [Tooltip("Roda depan sedikit terangkat saat tancap gas (derajat)")] public float angkatDepan = 5f;
+        float lajuBelok, miring, lajuMiring, angguk, lajuAngguk, gasHalus, lajuLama, benturan, vTegakLama;
+        bool tanahLama; Vector3 pusatLean; bool adaPusat;
+
+        /// Kerasnya pendaratan terakhir (m/s), dipakai badan pengendara untuk meredam. Sekali ambil.
+        public float AmbilBenturan() { float b = benturan; benturan = 0f; return b; }
+        /// Goyangan kecil, misalnya saat pengendara naik atau turun
+        public void Goyang(float miringPerDetik, float anggukPerDetik) { lajuMiring += miringPerDetik; lajuAngguk += anggukPerDetik; }
 
         Rigidbody body;
         Vector3 surface = Vector3.up;
@@ -105,6 +123,7 @@ namespace StuntCharacters
             surface = arah * Vector3.up;
             Velocity = kecepatan;
             Speed = Vector3.Dot(kecepatan, arah * Vector3.forward);
+            SmoothTurn = lajuBelok = miring = lajuMiring = angguk = lajuAngguk = Percepatan = Setang = benturan = 0f; lajuLama = Speed; gasHalus = Driving ? Throttle : 0f;
         }
 
         void Awake()
@@ -130,10 +149,13 @@ namespace StuntCharacters
                 if (Ground(transform.position + up * (0.8f * size) + transform.forward * (0.7f * size * i), -up, 1.25f * size, out hit)) { normal += hit.normal; n++; }
             }
             if (n > 0) { grounded = true; normal = (normal / n).normalized; }
+            if (grounded && !tanahLama) { float jatuh = Mathf.Max(0f, -vTegakLama); benturan = Mathf.Max(benturan, Mathf.Min(jatuh, 16f)); lajuAngguk -= Mathf.Min(jatuh, 14f) * 2.4f; }
+            tanahLama = grounded; vTegakLama = Vector3.Dot(Velocity, grounded ? normal : Vector3.up);
 
             Vector3 v = Velocity;
             float forward = Vector3.Dot(v, transform.forward);
-            float gas = Driving ? Throttle : 0f;
+            gasHalus = Mathf.MoveTowards(gasHalus, Driving ? Throttle : 0f, (Driving && Mathf.Abs(Throttle) > Mathf.Abs(gasHalus) ? 3.2f : 6f) * dt);
+            float gas = gasHalus;
             bool brake = Braking || !Driving;
 
             // arah atas mengikuti lintasan; di udara pelan-pelan tegak lagi
@@ -160,7 +182,31 @@ namespace StuntCharacters
             Velocity = v;
             vSebelum = v;
             Speed = forward;
+            Percepatan = Mathf.Lerp(Percepatan, grounded ? Mathf.Clamp((forward - lajuLama) / dt, -30f, 20f) : 0f, 1f - Mathf.Exp(-9f * dt)); lajuLama = forward;
             if (Driving && v.sqrMagnitude > 9f) Ragdoll.Sibak(transform.position + up * (0.6f * size), v, 1.35f * size, dt);
+        }
+
+        /// Miring sesuai gaya belok yang sebenarnya, lewat pegas supaya terasa berat. Roda depan terangkat sedikit saat tancap gas, roda belakang saat rem keras.
+        void Gaya(float dt)
+        {
+            float v = Mathf.Abs(Speed), belok = SmoothTurn * turnRate * Mathf.Clamp01(v / 5f) * Mathf.Deg2Rad * v;
+            float mauMiring = grounded ? Mathf.Clamp(Mathf.Atan(belok / 30f) * Mathf.Rad2Deg, -leanAngle * 1.15f, leanAngle * 1.15f) : SmoothTurn * 13f;
+            float rendah = Mathf.InverseLerp(3f, 12f, v);
+            float mauAngguk = !grounded ? 2.5f : Percepatan > 0f ? angkatDepan * Mathf.InverseLerp(5f, 14f, Percepatan) * Mathf.InverseLerp(1f, 7f, v) * (1f - Mathf.InverseLerp(14f, 27f, v)) : -2.6f * Mathf.InverseLerp(-7f, -24f, Percepatan) * rendah;
+            if (Rebahan) mauMiring = mauAngguk = 0f;
+            for (float sisa = Mathf.Min(dt, 0.1f); sisa > 0f; sisa -= 0.008f)
+            {
+                float h = Mathf.Min(sisa, 0.008f);
+                lajuMiring += ((mauMiring - miring) * pegasMiring * pegasMiring - lajuMiring * 1.75f * pegasMiring) * h; miring += lajuMiring * h;
+                lajuAngguk += ((mauAngguk - angguk) * 90f - lajuAngguk * 13f) * h; angguk += lajuAngguk * h;
+            }
+            angguk = Mathf.Clamp(angguk, -3f, 8f);
+            Setang = Mathf.Clamp(SmoothTurn * Mathf.Lerp(1.5f, 0.55f, v / 24f) - lajuMiring * 0.0015f * rendah, -1f, 1f);
+            if (lean == null) return;
+            if (!adaPusat) { pusatLean = lean.localPosition; adaPusat = true; }
+            // putaran bertumpu pada roda yang tetap di tanah
+            Quaternion q = Quaternion.Euler(-angguk, 0f, -miring); Vector3 tumpu = new Vector3(0f, 0f, angguk > 0f ? -0.62f * size : 0.62f * size);
+            lean.localRotation = q; lean.localPosition = pusatLean + tumpu - Quaternion.Euler(-angguk, 0f, 0f) * tumpu;
         }
 
         bool Ground(Vector3 from, Vector3 dir, float length, out RaycastHit best)
@@ -175,11 +221,11 @@ namespace StuntCharacters
 
         void Update()
         {
-            float dt = Time.deltaTime, ease = 1f - Mathf.Exp(-7f * dt);
-            SmoothTurn = Mathf.Lerp(SmoothTurn, Driving ? Mathf.Clamp(Turn, -1f, 1f) : 0f, ease);
+            float dt = Time.deltaTime; if (dt <= 0f) return;
+            SmoothTurn = Mathf.SmoothDamp(SmoothTurn, Driving ? Mathf.Clamp(Turn, -1f, 1f) : 0f, ref lajuBelok, lembutBelok, 20f, dt);
+            Gaya(dt);
             standAmount = Mathf.MoveTowards(standAmount, StandDown ? 1f : 0f, dt * 2.6f);
-            if (lean != null) lean.localRotation = Quaternion.Euler(0, 0, -SmoothTurn * leanAngle * Mathf.Clamp01(Mathf.Abs(Speed) / 12f));
-            if (steer != null) steer.localRotation = Quaternion.AngleAxis(SmoothTurn * steerAngle, steerAxis);
+            if (steer != null) steer.localRotation = Quaternion.AngleAxis(Setang * steerAngle, steerAxis);
             if (stand != null) stand.localRotation = Quaternion.AngleAxis(82f * (1f - standAmount), Vector3.right);
             frontSpin = Mathf.Repeat(frontSpin + Speed * dt / (frontRadius * size) * Mathf.Rad2Deg, 360f);
             rearSpin = Mathf.Repeat(rearSpin + Speed * dt / (rearRadius * size) * Mathf.Rad2Deg, 360f);
